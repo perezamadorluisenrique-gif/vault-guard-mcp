@@ -32,7 +32,7 @@ export function search(v, query, limit = 10) {
     if (!q.every((w) => hay.includes(w))) continue;
     const score = q.reduce((s, w) => s + (n.name.toLowerCase().includes(w) ? 5 : 0) + (hay.split(w).length - 1), 0);
     const i = hay.indexOf(q[0]);
-    out.push({ path: n.rel, score, snippet: clip(n.text.slice(Math.max(0, i - 60 - n.name.length - 1), i + 140).replace(/\s+/g, " "), 200) });
+    out.push({ path: n.rel, score, snippet: clip(n.text.slice(Math.max(0, i - 60 - n.name.length - 1), i + 140 - n.name.length - 1).replace(/\s+/g, " "), 200) });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
 }
@@ -70,7 +70,7 @@ export function linkCandidates(v, ref) {
 
 function protectedRanges(body) {
   const r = [];
-  for (const re of [/```[\s\S]*?```/g, /`[^`\n]*`/g, /\[\[[^\]]*\]\]/g, /\[[^\]]*\]\([^)]*\)/g, /^#{1,6} .*$/gm, /https?:\/\/\S+/g])
+  for (const re of [/%%[\s\S]*?%%/g, /<[^>\n]+>/g, /^\s*\|.*\|\s*$/gm, /```[\s\S]*?```/g, /`[^`\n]*`/g, /\[\[[^\]]*\]\]/g, /\[[^\]]*\]\([^)]*\)/g, /^#{1,6} .*$/gm, /https?:\/\/\S+/g])
     for (const m of body.matchAll(re)) r.push([m.index, m.index + m[0].length]);
   return r;
 }
@@ -95,10 +95,11 @@ export function applyLinks(v, ref, links, { write = false, allowWrite = false } 
     const re = new RegExp(`(?<![\\w])${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i");
     const skip = protectedRanges(body);
     let from = 0, hit;
-    while ((hit = re.exec(body.slice(from)))) { const idx = from + hit.index; if (!inRanges(skip, idx)) { hit = { index: idx, 0: hit[0] }; break; } from = idx + 1; hit = null; }
+    while ((hit = re.exec(body.slice(from)))) { const idx = from + hit.index; if (!inRanges(skip, idx) && !inRanges(skip, idx + hit[0].length - 1)) { hit = { index: idx, 0: hit[0] }; break; } from = idx + 1; hit = null; }
     if (!hit) throw new Error(`Phrase not found as plain text: "${phrase}"`);
     const text = hit[0];
-    const link = text === target ? `[[${target}]]` : `[[${target}|${text}]]`;
+    const real = v.notes().find((m) => m.name.toLowerCase() === target.toLowerCase())?.name ?? v.notes().find((m) => m.aliases().some((a) => a.toLowerCase() === target.toLowerCase()))?.name;
+    const link = text === real ? `[[${real}]]` : `[[${real}|${text}]]`;
     body = body.slice(0, hit.index) + link + body.slice(hit.index + text.length);
     added.push(link);
   }
@@ -152,6 +153,7 @@ export function validateBase(v, ref) {
   let r = String(ref).replace(/\\/g, "/").replace(/^\/+/, "");
   if (r.split("/").includes("..") || !r.endsWith(".base")) throw new Error("Give a path to a .base file inside the vault.");
   const abs = path.join(v.root, r);
+  if (v.pathExcluded(r, path.basename(r, ".base")) || (fs.existsSync(abs) && fs.lstatSync(abs).isSymbolicLink())) throw new Error(`File not found: ${ref}`);
   if (!fs.existsSync(abs)) throw new Error(`File not found: ${ref}`);
   const text = fs.readFileSync(abs, "utf8");
   const errors = [], warnings = [];

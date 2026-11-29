@@ -26,13 +26,13 @@ export class Note {
     this.name = path.basename(rel, ".md");
     this.abs = path.join(root, rel);
     this.mtime = fs.statSync(this.abs).mtimeMs;
-    this._text = null; this._fm = null;
+    this._text = null; this._fm = null; this.fmInvalid = false;
   }
-  get text() { return (this._text ??= fs.readFileSync(this.abs, "utf8")); }
+  get text() { return (this._text ??= fs.readFileSync(this.abs, "utf8").replace(/^\uFEFF/, "")); }
   get frontmatter() {
     if (!this._fm) {
       try { const v = YAML.parse(splitFrontmatter(this.text)[0]); this._fm = v && typeof v === "object" ? v : {}; }
-      catch { this._fm = {}; }
+      catch { this._fm = {}; this.fmInvalid = true; }
     }
     return this._fm;
   }
@@ -60,6 +60,7 @@ export class Vault {
     const out = [];
     const rec = (dir) => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (e.isSymbolicLink()) continue; // never follow links out of the vault
         if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name) && !e.name.startsWith(".")) rec(path.join(dir, e.name)); }
         else if (!ext || e.name.endsWith(ext)) out.push(path.relative(this.root, path.join(dir, e.name)).split(path.sep).join("/"));
       }
@@ -67,19 +68,31 @@ export class Vault {
     rec(this.root);
     return out;
   }
+  /** Path-only rules of .agentignore (globs; a pattern without "/" matches at any depth). */
+  pathExcluded(rel, name = path.basename(rel, ".md")) {
+    return this.patterns.some((raw) => {
+      if (raw.startsWith("#")) return false;
+      const pat = raw.replace(/^\/+/, "");
+      const dir = pat.replace(/\/$/, "");
+      const any = dir.includes("/") ? "" : "**/";
+      return globToRe(pat).test(rel) || globToRe(dir + "/**").test(rel) || globToRe(any + pat).test(rel) || globToRe(any + dir + "/**").test(rel) || name === pat;
+    });
+  }
   isExcluded(note) {
     const p = note.frontmatter.private;
-    if (p === true || String(p).toLowerCase() === "true") return true;
-    const tags = note.tags();
+    if (note.fmInvalid || p === true || ["true", "yes"].includes(String(p).toLowerCase())) return true; // unreadable properties: fail closed
+    const tags = note.tags().map((t) => t.toLowerCase());
+    if (this.pathExcluded(note.rel, note.name)) return true;
     return this.patterns.some((pat) => {
-      if (pat.startsWith("#")) { const t = pat.slice(1); return tags.some((x) => x === t || x.startsWith(t + "/")); }
-      const dir = pat.replace(/\/$/, "");
-      return globToRe(pat).test(note.rel) || globToRe(dir + "/**").test(note.rel) || note.name === pat;
+      if (!pat.startsWith("#")) return false;
+      const t = pat.slice(1).toLowerCase();
+      return tags.some((x) => x === t || x.startsWith(t + "/"));
     });
   }
   /** Visible notes only. `all: true` is for resolving link names, never for showing content. */
   notes({ all = false } = {}) {
-    const ns = this.walk(".md").map((r) => new Note(this.root, r));
+    const ns = [];
+    for (const r of this.walk(".md")) { try { ns.push(new Note(this.root, r)); } catch { /* broken link or unreadable file: skip */ } }
     return all ? ns : ns.filter((n) => !this.isExcluded(n));
   }
   /** Resolve a user-given path or name to a visible note, or throw. Blocks path traversal. */

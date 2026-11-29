@@ -9,5 +9,5 @@
   "scripts": { "test": "node --test test/*.test.mjs", "check": "node --check src/vault.mjs && node --check src/tools.mjs && node --check src/server.mjs && node --check bin/cli.mjs" },
   "keywords": ["obsidian", "mcp", "model-context-protocol", "claude", "notes", "markdown"],
   "license": "MIT",
-  "dependencies": { "@modelcontextprotocol/sdk": "^1.32.2", "yaml": "^2.6.0", "zod": "^3.24.0" }
+  "dependencies": { "@modelcontextprotocol/sdk": "^1.32.2", "yaml": "^2.6.0", "zod": "^3.25.0" }
 }

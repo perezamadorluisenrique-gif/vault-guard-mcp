@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Vault } from "../src/vault.mjs";
 import * as T from "../src/tools.mjs";
 
-const SRC = new URL("./fixture-vault", import.meta.url).pathname;
+const SRC = fileURLToPath(new URL("./fixture-vault", import.meta.url));
 function copy() { const d = fs.mkdtempSync(path.join(os.tmpdir(), "vg-")); fs.cpSync(SRC, d, { recursive: true }); return new Vault(d); }
 const v = new Vault(SRC);
 
@@ -54,4 +55,30 @@ test("tag suggestions use only existing tags", () => {
 });
 test("project status", () => {
   assert.ok(T.projectStatus(v, { folder: "Projects", days: 3650 }).notes >= 2);
+});
+
+test("privacy edge cases fail closed", () => {
+  const w0 = copy();
+  const put = (r, t) => { fs.mkdirSync(path.dirname(path.join(w0.root, r)), { recursive: true }); fs.writeFileSync(path.join(w0.root, r), t); };
+  put("Notes/dup.md", "---\nprivate: true\nprivate: false\n---\nDUPSECRET");
+  put("Notes/bom.md", "\uFEFF---\nprivate: true\n---\nBOMSECRET");
+  put("Notes/caps.md", "---\ntags: [Secret]\n---\nCAPSSECRET");
+  put("Private/sub/deep.md", "DEEPSECRET");
+  put("Vault/Hidden/x.md", "ANYDEPTH");
+  put("Private/hide.base", "SECRETKEY: 1\n");
+  fs.writeFileSync(path.join(w0.root, ".agentignore"), "/Private/\n#secret\nHidden\n");
+  fs.symlinkSync("/etc/hostname", path.join(w0.root, "Notes/link.md"));
+  fs.symlinkSync("/nonexistent/x.md", path.join(w0.root, "Notes/broken.md"));
+  const w = new Vault(w0.root);
+  const seen = JSON.stringify([T.search(w, "secret"), T.search(w, "anydepth"), T.overview(w)]);
+  for (const x of ["DUPSECRET", "BOMSECRET", "CAPSSECRET", "DEEPSECRET", "ANYDEPTH"]) assert.ok(!seen.includes(x), x);
+  assert.equal(T.search(w, "localhost").length + T.search(w, "hostname").length, 0);
+  assert.throws(() => T.validateBase(w, "Private/hide.base"), /not found/);
+});
+test("alias targets are written as [[Note|text]]", () => {
+  const w = copy();
+  fs.writeFileSync(path.join(w.root, "Notes/Dune.md"), "---\naliases: [Arrakis saga]\n---\nx");
+  fs.writeFileSync(path.join(w.root, "Notes/a.md"), "I like the Arrakis saga a lot.\n");
+  const r = T.applyLinks(w, "a", [{ phrase: "Arrakis saga", target: "Arrakis saga" }]);
+  assert.deepEqual(r.added, ["[[Dune|Arrakis saga]]"]);
 });

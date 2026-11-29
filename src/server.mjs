@@ -1,12 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { readFileSync } from "node:fs";
+const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 import { Vault } from "./vault.mjs";
 import * as T from "./tools.mjs";
 
 export function buildServer(vaultPath, { allowWrite = false } = {}) {
   const v = new Vault(vaultPath);
-  const server = new McpServer({ name: "obsidian-vault-guard", version: "0.1.0" });
+  const server = new McpServer({ name: "obsidian-vault-guard", version: pkg.version });
   const reply = (fn) => async (args) => {
     try { return { content: [{ type: "text", text: JSON.stringify(fn(args), null, 2) }] }; }
     catch (e) { return { isError: true, content: [{ type: "text", text: String(e.message) }] }; }
