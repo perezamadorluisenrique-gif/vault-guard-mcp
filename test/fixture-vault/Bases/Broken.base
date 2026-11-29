@@ -1,0 +1,11 @@
+```yaml
+filter:
+  and:
+    - file.inFolder("Books")
+views:
+  - name: Books
+    order:
+      - file.name
+      - note.rating
+      - formula.age
+```

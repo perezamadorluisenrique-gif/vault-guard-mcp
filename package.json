@@ -1,0 +1,13 @@
+{
+  "name": "obsidian-vault-guard-mcp",
+  "version": "0.1.0",
+  "description": "A safe, privacy-first MCP server for Obsidian vaults: read, search, link and tag with proof that nothing else changed.",
+  "type": "module",
+  "bin": { "obsidian-vault-guard-mcp": "bin/cli.mjs" },
+  "files": ["bin", "src", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/*.test.mjs", "check": "node --check src/vault.mjs && node --check src/tools.mjs && node --check src/server.mjs && node --check bin/cli.mjs" },
+  "keywords": ["obsidian", "mcp", "model-context-protocol", "claude", "notes", "markdown"],
+  "license": "MIT",
+  "dependencies": { "@modelcontextprotocol/sdk": "^1.32.2", "yaml": "^2.6.0", "zod": "^3.24.0" }
+}
