@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.perezamadorluisenrique-gif/vault-guard-mcp",
+  "title": "Obsidian Vault Guard",
+  "description": "Privacy-first Obsidian vault access: hidden notes stay hidden, read-only by default, verified links.",
+  "repository": { "url": "https://github.com/perezamadorluisenrique-gif/vault-guard-mcp", "source": "github" },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "obsidian-vault-guard-mcp",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "valueHint": "vault_folder", "description": "Path to the Obsidian vault folder", "isRequired": true },
+        { "type": "named", "name": "--allow-write", "description": "Let apply_links save verified wikilinks (off by default)", "isRequired": false }
+      ]
+    }
+  ]
+}
