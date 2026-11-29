@@ -21,7 +21,7 @@ export function buildServer(vaultPath, { allowWrite = false } = {}) {
   server.registerTool("link_candidates", { description: "Phrases in a note that mention other existing notes and could become wikilinks (max 8).", inputSchema: { path: z.string() }, annotations: ro }, reply((a) => T.linkCandidates(v, a.path)));
   server.registerTool("apply_links", {
     description: `Turn phrases of a note into wikilinks to existing notes. Verified: no word, heading or property changes. ${allowWrite ? "Set write=true to save." : "Dry run only: the server was started without --allow-write."}`,
-    inputSchema: { path: z.string(), links: z.array(z.object({ phrase: z.string(), target: z.string() })).min(1).max(8), write: z.boolean().optional() },
+    inputSchema: { path: z.string(), links: z.array(z.object({ phrase: z.string().min(1), target: z.string().min(1) })).min(1).max(8), write: z.boolean().optional() },
     annotations: { readOnlyHint: !allowWrite, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, reply((a) => T.applyLinks(v, a.path, a.links, { write: a.write, allowWrite })));
   server.registerTool("tag_suggestions", { description: "Suggest tags for a note using only tags that already exist in the vault.", inputSchema: { path: z.string() }, annotations: ro }, reply((a) => T.tagSuggestions(v, a.path)));

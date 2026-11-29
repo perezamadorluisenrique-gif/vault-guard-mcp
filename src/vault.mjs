@@ -17,7 +17,7 @@ export function splitFrontmatter(text) {
 
 function globToRe(g) {
   const s = g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]").replace(/\u0000/g, ".*");
-  return new RegExp("^" + s + "$");
+  return new RegExp("^" + s + "$", "i"); // case-insensitive: hide more, never less
 }
 
 export class Note {
@@ -75,7 +75,7 @@ export class Vault {
       const pat = raw.replace(/^\/+/, "");
       const dir = pat.replace(/\/$/, "");
       const any = dir.includes("/") ? "" : "**/";
-      return globToRe(pat).test(rel) || globToRe(dir + "/**").test(rel) || globToRe(any + pat).test(rel) || globToRe(any + dir + "/**").test(rel) || name === pat;
+      return globToRe(pat).test(rel) || globToRe(dir + "/**").test(rel) || globToRe(any + pat).test(rel) || globToRe(any + dir + "/**").test(rel) || name.toLowerCase() === pat.toLowerCase();
     });
   }
   isExcluded(note) {
@@ -93,7 +93,7 @@ export class Vault {
   notes({ all = false } = {}) {
     const ns = [];
     for (const r of this.walk(".md")) { try { ns.push(new Note(this.root, r)); } catch { /* broken link or unreadable file: skip */ } }
-    return all ? ns : ns.filter((n) => !this.isExcluded(n));
+    return all ? ns : ns.filter((n) => { try { return !this.isExcluded(n); } catch { return false; } }); // unreadable: hide
   }
   /** Resolve a user-given path or name to a visible note, or throw. Blocks path traversal. */
   find(ref) {

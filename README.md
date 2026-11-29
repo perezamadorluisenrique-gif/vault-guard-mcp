@@ -41,7 +41,7 @@ Add `"--allow-write"` to the args to let it save links. Needs Node 18+.
 
 ## Hide notes from the agent
 
-Put a `.agentignore` in the vault root, one pattern per line: a folder or glob like `Private/` or `*.draft.md` (matched at any depth), or a tag like `#secret` (case-insensitive). Or add `private: true` to a note's properties. Symlinks are never followed, and notes whose properties cannot be read are hidden.
+Put a `.agentignore` in the vault root, one pattern per line: a folder or glob like `Private/` or `*.draft.md` (matched at any depth), or a tag like `#secret`. Matching ignores upper and lower case, so `journal/` also hides `Journal/`. Or add `private: true` to a note's properties. Symlinks are never followed, and notes whose properties cannot be read are hidden.
 
 ## Limits
 

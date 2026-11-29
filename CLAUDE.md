@@ -8,6 +8,8 @@ Repo facts only; the owner's general rules are the Claude project instructions.
 npm ci && npm run check && npm test
 ```
 
+Before any release, also from a clone of the private `obsidian-dev`: `node tools/public-rule/pro-leak.mjs <this clone>` must exit 0.
+
 Smoke test of the real server over stdio: connect an MCP client to `node bin/cli.mjs test/fixture-vault` and call `vault_overview`; `read_note` on `Private/Diary secret` must return an error.
 
 ## Architecture
@@ -18,7 +20,12 @@ Smoke test of the real server over stdio: connect an MCP client to `node bin/cli
 
 ## Publishing
 
-`npm publish` (package `obsidian-vault-guard-mcp`) plus a listing in the MCP registry. Manual, after the gate and an Opus review without blockers.
+Manual, after the gate and an Opus review without blockers. Two steps, both from the owner's laptop (they need his npm and GitHub logins):
+
+1. `npm publish` (package `obsidian-vault-guard-mcp`; `npm pack --dry-run` first: only `bin`, `src`, README, LICENSE).
+2. Official MCP registry: `mcp-publisher login github` then `mcp-publisher publish` (reads `server.json`; npm `mcpName` must equal its `name`). Other directories pick it up from there or from the repo.
+
+A new version bumps `version` in `package.json` and both versions in `server.json`; `npm test` fails if they differ.
 
 ## Irreversible
 

@@ -31,8 +31,8 @@ export function search(v, query, limit = 10) {
     const hay = (n.name + "\n" + n.text).toLowerCase();
     if (!q.every((w) => hay.includes(w))) continue;
     const score = q.reduce((s, w) => s + (n.name.toLowerCase().includes(w) ? 5 : 0) + (hay.split(w).length - 1), 0);
-    const i = hay.indexOf(q[0]);
-    out.push({ path: n.rel, score, snippet: clip(n.text.slice(Math.max(0, i - 60 - n.name.length - 1), i + 140 - n.name.length - 1).replace(/\s+/g, " "), 200) });
+    const i = Math.max(0, hay.indexOf(q[0]) - n.name.length - 1); // position in n.text (0 if the hit is only in the name)
+    out.push({ path: n.rel, score, snippet: clip(n.text.slice(Math.max(0, i - 60), i + 140).replace(/\s+/g, " "), 200) });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
 }
@@ -86,19 +86,20 @@ export function applyLinks(v, ref, links, { write = false, allowWrite = false } 
   const n = v.find(ref);
   if (links.length > MAX_LINKS) throw new Error(`At most ${MAX_LINKS} links per call.`);
   const [, body0] = splitFrontmatter(n.text);
-  const ok = v.resolver();
+  const vis = v.notes();
   let body = body0;
   const added = [];
   for (const { phrase, target } of links) {
-    if (!ok(target) || !v.notes().some((m) => m.name.toLowerCase() === target.toLowerCase() || m.aliases().some((a) => a.toLowerCase() === target.toLowerCase())))
-      throw new Error(`"${target}" is not a note you can link to.`);
+    if (!String(phrase).trim()) throw new Error("Each link needs a non-empty phrase.");
+    const t = String(target).trim().toLowerCase();
+    const real = vis.find((m) => m.name.toLowerCase() === t)?.name ?? vis.find((m) => m.aliases().some((a) => a.toLowerCase() === t))?.name;
+    if (!t || !real) throw new Error(`"${target}" is not a note you can link to.`);
     const re = new RegExp(`(?<![\\w])${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i");
     const skip = protectedRanges(body);
     let from = 0, hit;
     while ((hit = re.exec(body.slice(from)))) { const idx = from + hit.index; if (!inRanges(skip, idx) && !inRanges(skip, idx + hit[0].length - 1)) { hit = { index: idx, 0: hit[0] }; break; } from = idx + 1; hit = null; }
     if (!hit) throw new Error(`Phrase not found as plain text: "${phrase}"`);
     const text = hit[0];
-    const real = v.notes().find((m) => m.name.toLowerCase() === target.toLowerCase())?.name ?? v.notes().find((m) => m.aliases().some((a) => a.toLowerCase() === target.toLowerCase()))?.name;
     const link = text === real ? `[[${real}]]` : `[[${real}|${text}]]`;
     body = body.slice(0, hit.index) + link + body.slice(hit.index + text.length);
     added.push(link);
@@ -152,9 +153,10 @@ const VIEW_TYPES = new Set(["table", "cards", "list", "map"]);
 export function validateBase(v, ref) {
   let r = String(ref).replace(/\\/g, "/").replace(/^\/+/, "");
   if (r.split("/").includes("..") || !r.endsWith(".base")) throw new Error("Give a path to a .base file inside the vault.");
-  const abs = path.join(v.root, v.walk(".base").find((f) => f.toLowerCase() === r.toLowerCase()) ?? r);
-  if (v.pathExcluded(r, path.basename(r, ".base")) || !v.walk(".base").some((f) => f.toLowerCase() === r.toLowerCase())) throw new Error(`File not found: ${ref}`);
-  if (!fs.existsSync(abs)) throw new Error(`File not found: ${ref}`);
+  const real = v.walk(".base").find((f) => f.toLowerCase() === r.toLowerCase()); // only files the walk sees (no symlinks)
+  if (!real || v.pathExcluded(real, path.basename(real, ".base"))) throw new Error(`File not found: ${ref}`); // check the real path, not the user's casing
+  r = real;
+  const abs = path.join(v.root, real);
   const text = fs.readFileSync(abs, "utf8");
   const errors = [], warnings = [];
   let data;

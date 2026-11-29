@@ -86,3 +86,28 @@ test("alias targets are written as [[Note|text]]", () => {
   const r = T.applyLinks(w, "a", [{ phrase: "Arrakis saga", target: "Arrakis saga" }]);
   assert.deepEqual(r.added, ["[[Dune|Arrakis saga]]"]);
 });
+
+test("release review: casing never bypasses .agentignore, blank phrases are refused", () => {
+  const w0 = copy();
+  fs.writeFileSync(path.join(w0.root, "Private/hide.base"), "SECRETKEY: 1\n");
+  fs.mkdirSync(path.join(w0.root, "Journal"));
+  fs.writeFileSync(path.join(w0.root, "Journal/day.md"), "CASESECRET");
+  fs.writeFileSync(path.join(w0.root, ".agentignore"), "Private/*\njournal/\n");
+  const w = new Vault(w0.root);
+  assert.throws(() => T.validateBase(w, "private/hide.base"), /not found/);
+  assert.equal(T.search(w, "casesecret").length, 0);
+  assert.throws(() => T.applyLinks(w, "Kitchen renovation", [{ phrase: "", target: "Dune" }]), /non-empty/);
+  assert.throws(() => T.applyLinks(w, "Kitchen renovation", [{ phrase: "kitchen", target: " " }]), /not a note/);
+  const hit = T.search(v, "dune").find((r) => r.path === "Books/Dune.md");
+  assert.ok(hit && hit.snippet.length > 0);
+});
+
+test("server.json matches package.json (MCP registry listing)", () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const srv = JSON.parse(fs.readFileSync(new URL("../server.json", import.meta.url), "utf8"));
+  assert.equal(srv.name, pkg.mcpName);
+  assert.equal(srv.version, pkg.version);
+  assert.equal(srv.packages[0].identifier, pkg.name);
+  assert.equal(srv.packages[0].version, pkg.version);
+  assert.ok(srv.description.length <= 100);
+});
