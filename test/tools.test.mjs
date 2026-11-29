@@ -74,6 +74,10 @@ test("privacy edge cases fail closed", () => {
   for (const x of ["DUPSECRET", "BOMSECRET", "CAPSSECRET", "DEEPSECRET", "ANYDEPTH"]) assert.ok(!seen.includes(x), x);
   assert.equal(T.search(w, "localhost").length + T.search(w, "hostname").length, 0);
   assert.throws(() => T.validateBase(w, "Private/hide.base"), /not found/);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "vg-out-"));
+  fs.writeFileSync(path.join(out, "o.base"), "OUTSIDEKEY: 1\n");
+  fs.symlinkSync(out, path.join(w0.root, "Ext"));
+  assert.throws(() => T.validateBase(new Vault(w0.root), "Ext/o.base"), /not found/);
 });
 test("alias targets are written as [[Note|text]]", () => {
   const w = copy();

@@ -152,8 +152,8 @@ const VIEW_TYPES = new Set(["table", "cards", "list", "map"]);
 export function validateBase(v, ref) {
   let r = String(ref).replace(/\\/g, "/").replace(/^\/+/, "");
   if (r.split("/").includes("..") || !r.endsWith(".base")) throw new Error("Give a path to a .base file inside the vault.");
-  const abs = path.join(v.root, r);
-  if (v.pathExcluded(r, path.basename(r, ".base")) || (fs.existsSync(abs) && fs.lstatSync(abs).isSymbolicLink())) throw new Error(`File not found: ${ref}`);
+  const abs = path.join(v.root, v.walk(".base").find((f) => f.toLowerCase() === r.toLowerCase()) ?? r);
+  if (v.pathExcluded(r, path.basename(r, ".base")) || !v.walk(".base").some((f) => f.toLowerCase() === r.toLowerCase())) throw new Error(`File not found: ${ref}`);
   if (!fs.existsSync(abs)) throw new Error(`File not found: ${ref}`);
   const text = fs.readFileSync(abs, "utf8");
   const errors = [], warnings = [];
